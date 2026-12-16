@@ -21,6 +21,20 @@ db.exec(`
     type TEXT NOT NULL CHECK (type IN ('IN', 'OUT')),
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (status IN ('pending', 'paid', 'delivered', 'cancelled')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price REAL NOT NULL
   );
 `);
 

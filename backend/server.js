@@ -104,5 +104,117 @@ app.get('/api/movements', (req, res) => {
   );
 });
 
-const PORT = 3000;
+const PORT = 3000;// ===== COMMANDES =====
+
+const getOrder = (id) => {
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+  if (!order) return null;
+  order.items = db.prepare(`
+    SELECT oi.*, p.name AS product_name
+    FROM order_items oi JOIN products p ON p.id = oi.product_id
+    WHERE oi.order_id = ?
+  `).all(id);
+  order.total = order.items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  return order;
+};
+
+// Liste des commandes
+app.get('/api/orders', (req, res) => {
+  const ids = db.prepare('SELECT id FROM orders ORDER BY id DESC').all();
+  res.json(ids.map((o) => getOrder(o.id)));
+});
+
+// Détail d'une commande
+app.get('/api/orders/:id', (req, res) => {
+  const order = getOrder(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Commande introuvable' });
+  res.json(order);
+});
+
+// Créer une commande (le stock diminue automatiquement)
+app.post('/api/orders', (req, res) => {
+  const { customer, items } = req.body;
+  if (!customer || !String(customer).trim()) {
+    return res.status(400).json({ error: 'Le nom du client est obligatoire' });
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'La commande doit contenir au moins un produit' });
+  }
+
+  // Regrouper les lignes d'un même produit
+  const wanted = new Map();
+  for (const it of items) {
+    const pid = Number(it.product_id);
+    const qty = it.quantity;
+    if (!Number.isInteger(pid) || !Number.isInteger(qty) || qty <= 0) {
+      return res.status(400).json({ error: 'Chaque ligne doit avoir un product_id et une quantity (entier positif)' });
+    }
+    wanted.set(pid, (wanted.get(pid) || 0) + qty);
+  }
+
+  let orderId;
+  try {
+    db.exec('BEGIN');
+    const r = db.prepare('INSERT INTO orders (customer) VALUES (?)').run(String(customer).trim());
+    orderId = Number(r.lastInsertRowid);
+
+    for (const [pid, qty] of wanted) {
+      const product = getProduct(pid);
+      if (!product) throw new Error(`Produit ${pid} introuvable`);
+      if (qty > product.quantity) {
+        throw new Error(`Stock insuffisant pour « ${product.name} » (disponible : ${product.quantity})`);
+      }
+      db.prepare('INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)')
+        .run(orderId, pid, qty, product.price);
+      db.prepare('UPDATE products SET quantity = quantity - ? WHERE id = ?').run(qty, pid);
+      db.prepare('INSERT INTO stock_movements (product_id, type, quantity) VALUES (?, ?, ?)')
+        .run(pid, 'OUT', qty);
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    return res.status(400).json({ error: e.message });
+  }
+
+  res.status(201).json(getOrder(orderId));
+});
+
+// Changer le statut d'une commande
+const ALLOWED = {
+  pending: ['paid', 'cancelled'],
+  paid: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+
+app.patch('/api/orders/:id/status', (req, res) => {
+  const order = getOrder(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Commande introuvable' });
+
+  const { status } = req.body;
+  if (!ALLOWED[order.status].includes(status)) {
+    return res.status(400).json({
+      error: `Passage impossible de '${order.status}' à '${status}'`,
+    });
+  }
+
+  try {
+    db.exec('BEGIN');
+    db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, order.id);
+    // Commande annulée : on remet les produits en stock
+    if (status === 'cancelled') {
+      for (const it of order.items) {
+        db.prepare('UPDATE products SET quantity = quantity + ? WHERE id = ?').run(it.quantity, it.product_id);
+        db.prepare('INSERT INTO stock_movements (product_id, type, quantity) VALUES (?, ?, ?)')
+          .run(it.product_id, 'IN', it.quantity);
+      }
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    return res.status(500).json({ error: e.message });
+  }
+
+  res.json(getOrder(order.id));
+});
 app.listen(PORT, () => console.log(`API ministock sur http://localhost:${PORT}`));
