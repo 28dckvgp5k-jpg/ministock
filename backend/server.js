@@ -225,4 +225,4 @@ app.patch('/api/orders/:id/status', (req, res) => {
 
   res.json(getOrder(order.id));
 });
-app.listen(PORT, () => console.log(`API ministock sur http://localhost:${PORT}`));
+app.listen(process.env.PORT || 3000, () => console.log('API ministock en marche'));
