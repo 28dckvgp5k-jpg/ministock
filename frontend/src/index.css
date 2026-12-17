@@ -82,4 +82,51 @@ tr.low { background: #fff7ed; }
   border: 1px solid #cbd2d9;
   border-radius: 8px;
 }
-button.warn { background: #7f1d1d; }
+button.warn { background: #7f1d1d; }.tabs { display: flex; gap: 8px; margin: 16px 0; }
+button.tab { background: #e5e7eb; color: #374151; }
+button.tab.active { background: #2563eb; color: #fff; }
+button.secondary { background: #e5e7eb; color: #374151; }
+.order-form {
+  background: #fff;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.order-form h3 { margin: 0; }
+.order-form input,
+.order-form select {
+  padding: 10px;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  background: #fff;
+}
+.line { display: flex; gap: 8px; flex-wrap: wrap; }
+.line select { flex: 2 1 200px; }
+.line input { flex: 1 1 80px; }
+.card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.card ul { margin: 8px 0; padding-left: 18px; }
+.status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #fff;
+}
+.status.pending { background: #f59e0b; }
+.status.paid { background: #2563eb; }
+.status.delivered { background: #16a34a; }
+.status.cancelled { background: #6b7280; }
