@@ -5,7 +5,13 @@ const db = require('./db');
 const app = express();
 app.use(cors());
 app.use(express.json());
-
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});app.use((req, res, next) => {
+  console.log(req.method, req.url);
+  next();
+});
 const getProduct = (id) =>
   db.prepare('SELECT * FROM products WHERE id = ?').get(id);
 
@@ -26,6 +32,8 @@ app.post('/api/products', (req, res) => {
   const { name, sku = null, price = 0, quantity = 0, min_stock = 5 } = req.body;
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'Le nom est obligatoire' });
+  }if (price < 0 || quantity < 0 || min_stock < 0) {
+    return res.status(400).json({ error: 'Le prix, la quantité et le seuil ne peuvent pas être négatifs' });
   }
   try {
     const r = db
